@@ -1,0 +1,951 @@
+<!doctype html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Highway Rush — Midnight Racing</title>
+    <link rel="icon" href="data:,">
+    <style>
+        * {
+            box-sizing:border-box;
+        }
+
+        body {
+            margin:0;
+            background:#080c19;
+            color:#e5efff;
+            font:15px system-ui;
+        }
+
+        main {
+            max-width:1000px;
+            margin:auto;
+            padding:16px;
+        }
+
+        h1 {
+            margin:0;
+            font-style:italic;
+            letter-spacing:3px;
+            color:#67e8f9;
+        }
+
+        small {
+            color:#94a3b8;
+        }
+
+        header,footer,.hud {
+            display:flex;
+            gap:12px;
+            align-items:center;
+            flex-wrap:wrap;
+            justify-content:space-between;
+        }
+
+        .hud {
+            margin:8px 0;
+        }
+
+        .hud .stat {
+            min-width:105px;
+            padding:6px 12px;
+        }
+
+        .stat {
+            background:#151e31;
+            padding:8px 16px;
+            border-radius:8px;
+            flex:1;
+        }
+
+        .stat b {
+            display:block;
+            font-size:23px;
+            color:#67e8f9;
+        }
+
+        canvas {
+            display:block;
+            width:100%;
+            height:auto;
+            max-height:65vh;
+            object-fit:contain;
+            background:#101827;
+            border:1px solid #334155;
+            border-radius:12px;
+        }
+
+        button {
+            background:#19334b;
+            color:white;
+            border:1px solid #4389a5;
+            border-radius:8px;
+            padding:10px 16px;
+            cursor:pointer;
+            font-weight:bold;
+        }
+
+        button:hover {
+            background:#24516b;
+        }
+
+        footer {
+            margin-top:12px;
+        }
+
+        .stage {
+            position:relative;
+        }
+
+        #overlay {
+            position:absolute;
+            inset:0;
+            display:grid;
+            place-content:center;
+            text-align:center;
+            background:#050b19bb;
+            border-radius:12px;
+            padding:20px;
+        }
+
+        #overlay[hidden] {
+            display:none;
+        }
+
+        #overlay h2 {
+            font-size:clamp(24px,5vw,48px);
+            margin:0;
+            color:#67e8f9;
+        }
+
+        #overlay p {
+            max-width:450px;
+            line-height:1.7;
+        }
+
+        progress {
+            width:100%;
+            accent-color:#22d3ee;
+        }
+
+        label {
+            font-size:13px;
+        }
+
+        select {
+            background:#15243a;
+            color:white;
+            padding:8px;
+            border:1px solid #4389a5;
+            border-radius:8px;
+        }
+
+        #garage {
+            margin:8px;
+        }
+
+        #garage[hidden] {
+            display:none;
+        }
+
+        .distanceHUD {
+            display:flex;
+            align-items:center;
+            gap:14px;
+            background:#151e31;
+            border:1px solid #334155;
+            border-radius:8px;
+            padding:8px 12px;
+            margin-bottom:8px;
+            flex-wrap:wrap;
+        }
+
+        .distanceHUD b {
+            font-size:26px;
+            color:#facc15;
+            font-variant-numeric:tabular-nums;
+        }
+
+        .distanceHUD progress {
+            min-width:100px;
+        }
+
+        .rules {
+            color:#cbd5e1;
+            font-size:13px;
+            margin:10px 0;
+        }
+
+        .rules summary {
+            cursor:pointer;
+            color:#67e8f9;
+        }
+
+        .rules p {
+            line-height:1.6;
+        }
+
+    </style>
+</head>
+<body>
+<main>
+<header>
+<div><h1>HIGHWAY RUSH</h1><small>M I D N I G H T &nbsp; R A C I N G · V1.7 · CIRCUIT RACE · 9 KM</small>
+</div>
+<div>BEST <b id="best">0</b> · <span id="state">READY</span>
+</div>
+</header>
+<div class="hud">
+<div class="stat">SPEED <b id="speed">0</b> km/h <progress id="speedGauge" max="280" aria-label="현재 주행 모드 대비 속도" value="180"></progress><small id="cruise">COAST</small>
+</div>
+<div class="stat">SCORE <b id="score">0</b>
+</div>
+<div class="stat"><span id="stageName">Midnight City</span> <b id="time">0.0</b> sec
+</div>
+<div class="stat">INTEGRITY <b id="hp">100%</b><progress id="health" max="100" value="100"></progress>
+</div>
+<div class="stat">RUSH <progress id="nitro" max="100" value="0"></progress><small id="rushInfo">CAPSULE 0/3</small><small id="combo">COMBO ×1</small>
+</div>
+</div>
+<div class="distanceHUD">
+<div><small>남은 거리 / REMAINING</small><br><b id="distance">9.00 km</b>
+</div><progress id="distanceGauge" max="9" value="0" aria-label="전체 완주 진행도" style="flex:1"></progress><strong id="raceProgress">PROGRESS 0%</strong>
+</div>
+<div class="stage"><canvas id="c" width="900" height="540"></canvas>
+<div id="overlay"><h2 id="headline">MIDNIGHT RUN</h2>
+<p id="message">시간제한 없이 9km를 완주하세요. 체력이 0이 되면 실패합니다. 최고 점수에 도전하세요. 차량을 추월하고 아슬아슬한 회피로 보너스를 얻으세요.<br>← → 이동 · ↑ 누르고 있으면 가속 · 키를 떼면 자연 감속 · ↓ 브레이크 · Space RUSH (파란 캡슐 3개 필요) · 초록 + 수리 / 주황 ! 오일 · 저체력 경고 및 고속 보너스
+</p><label id="garage">차량 선택 <select id="vehicle"><option value="#06b6d4">Azure GT · 블루</option><option value="#f43f5e">Crimson RS · 레드</option><option value="#a78bfa">Violet X · 퍼플</option><option value="#fbbf24">Gold R · 골드</option></select></label><button id="start">START RACE</button>
+</div>
+</div>
+<footer>
+<div><button id="pause">일시정지 / 재개 (P)</button> <button id="restart">재시작 (R)</button>
+</div>
+<div><label><input type="checkbox" id="mute"> 소리 끄기</label> <label><input type="checkbox" id="reduce"> 효과 줄이기</label> <button id="reset">기록 초기화</button>
+</div>
+</footer>
+<p><small>공사 차단막 -30 HP · 충돌 -25 HP · 수리 +25 HP · 오일 -15 HP · 가속 키를 떼면 자연 감속 · 연속 추월 콤보 · 가까운 거리에서 추월 시 Near Miss · 창 이탈 시 자동 일시정지</small>
+</p>
+<details class="rules"><summary>점수 산정 기준 보기</summary>
+<p>일반 추월 +100 · Near Miss +220 (일반 추월 대신) · RUSH 격파 +500. 연속 성공 3회마다 배율 +1, 최대 ×5 (추월 및 격파만 적용). 피해를 받으면 콤보 초기화. 100m 주행마다 +50 · 240km/h 이상 초당 +30 · 차량 충돌 -200 · 공사 장애물 -300 · 오일 -100 (실제 피해 시). 점수 최저 0. 완주 +3,000 및 남은 HP 1%당 +20. S ≥25,000 / A ≥18,000 / B ≥10,000 / C ≥5,000 / D 그 미만. 실패는 등급 없이 DNF. 이전 버전과 점수 기준이 달라 최고 기록은 별도 저장됩니다.
+</p>
+</details>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),c=$('c'),ctx=c.getContext('2d'),W=900,H=540,roadL=250,roadR=650,KEY='highway-rush-v17';
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+let saved={
+    best:0,plays:0,reduce:false
+};
+try{
+    let a=JSON.parse(localStorage.getItem(KEY));
+    if(a&&Number.isFinite(a.best)&&a.best>=0&&Number.isInteger(a.plays)&&a.plays>=0&&typeof a.reduce==='boolean')saved=a
+}catch{
+}
+function save(){
+    try{
+        localStorage.setItem(KEY,JSON.stringify(saved))
+    }catch{
+    }
+}
+$('best').textContent=saved.best;
+$('reduce').checked=saved.reduce;
+saved.mute=saved.mute===true;
+$('mute').checked=saved.mute;
+let mode='ready',keys=new Set(),g,last=0,countdown=0,signalPhase=-1,goTime=0,pausedFrom='playing';
+const RACE_KM=9;
+const spawnInterval=.86;
+const stages=['Midnight City','Construction Zone','Rainy Highway','Foggy Tunnel','Final Rush'];
+let paint='#06b6d4';
+let audio=null, master=null, engine=null, harmonic=null, engineGain=null, filter=null, noiseBuffer=null;
+function audioInit(){
+    try{
+        if(!audio){
+            const AC=window.AudioContext||window.webkitAudioContext;
+            if(!AC)return;
+            audio=new AC();
+            master=audio.createGain();
+            master.gain.value=0;
+            const limiter=audio.createDynamicsCompressor();
+            master.connect(limiter);
+            limiter.connect(audio.destination);
+            engine=audio.createOscillator();
+            harmonic=audio.createOscillator();
+            engine.type='sawtooth';
+            harmonic.type='triangle';
+            filter=audio.createBiquadFilter();
+            filter.type='lowpass';
+            filter.frequency.value=400;
+            engineGain=audio.createGain();
+            engineGain.gain.value=0;
+            engine.connect(filter);
+            harmonic.connect(filter);
+            filter.connect(engineGain);
+            engineGain.connect(master);
+            engine.start();
+            harmonic.start();
+            noiseBuffer=audio.createBuffer(1,audio.sampleRate,audio.sampleRate);
+            const d=noiseBuffer.getChannelData(0);
+            for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+        }
+        if(audio.state==='suspended')audio.resume().catch(()=>{
+        });
+        master.gain.setTargetAtTime(saved.mute?0:.48,audio.currentTime,.025);
+    }catch{
+    }
+}
+function tone(from,to,duration,volume,type='triangle'){
+    if(!audio||saved.mute)return;
+    const t=audio.currentTime,o=audio.createOscillator(),v=audio.createGain();
+    o.type=type;
+    o.frequency.setValueAtTime(from,t);
+    o.frequency.exponentialRampToValueAtTime(to,t+duration);
+    v.gain.setValueAtTime(.001,t);
+    v.gain.linearRampToValueAtTime(volume,t+.018);
+    v.gain.exponentialRampToValueAtTime(.001,t+duration);
+    o.connect(v);
+    v.connect(master);
+    o.start(t);
+    o.stop(t+duration+.02);
+}
+function noise(duration,volume,from,to){
+    if(!audio||saved.mute||!noiseBuffer)return;
+    const t=audio.currentTime,n=audio.createBufferSource(),f=audio.createBiquadFilter(),v=audio.createGain();
+    n.buffer=noiseBuffer;
+    f.type='lowpass';
+    f.frequency.setValueAtTime(from,t);
+    f.frequency.exponentialRampToValueAtTime(to,t+duration);
+    v.gain.setValueAtTime(volume,t);
+    v.gain.exponentialRampToValueAtTime(.001,t+duration);
+    n.connect(f);
+    f.connect(v);
+    v.connect(master);
+    n.start(t);
+    n.stop(t+duration);
+}
+function startSignal(phase){
+    if(!audio||saved.mute)return;
+    const notes=phase===0?[[220,220,.32,.24,'triangle'],[440,440,.25,.12,'sine'],[660,620,.12,.055,'square']]:phase===1?[[440,440,.32,.23,'triangle'],[880,880,.24,.13,'sine'],[1320,1200,.12,.05,'square']]:[[660,880,.52,.23,'triangle'],[990,1320,.48,.13,'sine'],[1320,1760,.35,.09,'triangle'],[110,220,.35,.12,'sawtooth']];
+    for(const n of notes)tone(...n);
+    noise(phase===2?.32:.075,phase===2?.12:.065,phase===2?1800:2400,phase===2?5500:500);
+}
+function sound(kind){
+    if(kind==='start'){
+        tone(35,115,.65,.20,'sawtooth');
+        noise(.22,.12,500,120);
+    }
+    if(kind==='hit'){
+        noise(.36,.40,3400,160);
+        tone(100,35,.25,.24,'triangle');
+    }
+    if(kind==='rush'){
+        noise(.65,.24,450,5000);
+        tone(140,900,.55,.18,'sawtooth');
+    }
+    if(kind==='smash'){
+        noise(.22,.34,5000,300);
+        tone(180,55,.19,.19,'square');
+    }
+}
+function audioFrame(){
+    if(!audio||!engineGain)return;
+    const t=audio.currentTime,active=mode==='playing'&&!saved.mute,boost=g.rush>0,accel=keys.has('ArrowUp'),brake=keys.has('ArrowDown');
+    const hz=30+g.speed*.37;
+    engine.frequency.setTargetAtTime(hz,t,.055);
+    harmonic.frequency.setTargetAtTime(hz*2.02,t,.055);
+    filter.frequency.setTargetAtTime(boost?2100:220+g.speed*2.5+(accel?250:0),t,.09);
+    engineGain.gain.setTargetAtTime(active?(boost?.19:accel?.14:brake?.065:.085):0,t,.035);
+}
+$('mute').onchange=()=>{
+    saved.mute=$('mute').checked;
+    audioInit();
+    audioFrame();
+    save();
+    document.activeElement.blur();
+};
+function fresh(){
+    return{
+        distance:0,distanceSteps:0,ledger:{
+            pass:0,near:0,smash:0,distance:0,speed:0,penalty:0,finish:0,hp:0
+        },finalAlert:false,finalNotice:0,stage:0,barriers:[],workTimer:3,x:450,speed:180,t:0,hp:100,score:0,nitro:0,capsules:0,rush:0,combo:0,cars:[],particles:[],spawn:.12,scroll:0,inv:0,flash:0,msg:'',msgT:0,passes:0,items:[],itemTimer:3.5,boostLock:false,cruise:180
+    }
+}
+g=fresh();
+function overlay(title,msg,button){
+    $('headline').textContent=title;
+    $('message').textContent=msg;
+    $('start').textContent=button;
+    $('overlay').hidden=false
+}
+function begin(){
+    paint=$('vehicle').value;
+    g=fresh();
+    $('garage').hidden=true;
+    keys.clear();
+    mode='countdown';
+    countdown=3;
+    signalPhase=-1;
+    goTime=0;
+    g.speed=0;
+    audioInit();
+    $('overlay').hidden=true;
+    document.activeElement.blur();
+    last=performance.now()
+}
+function pause(){
+    if(mode==='playing'||mode==='countdown'){
+        pausedFrom=mode;
+        mode='paused';
+        keys.clear();
+        audioFrame();
+        overlay('PAUSED','레이스가 일시정지되었습니다.','RESUME')
+    }else if(mode==='paused'){
+        mode=pausedFrom;
+        audioInit();
+        $('overlay').hidden=true;
+        document.activeElement.blur();
+        last=performance.now()
+    }
+}
+function award(k,n){
+    const actual=Math.max(-g.score,n);
+    g.score+=actual;
+    g.ledger[k]+=actual;
+}
+function finish(clear=false){
+    if(mode!=='playing')return;
+    $('garage').hidden=false;
+    mode=clear?'clear':'fail';
+    keys.clear();
+    audioFrame();
+    if(clear){
+        award('finish',3000);
+        award('hp',g.hp*20);
+    }
+    saved.plays++;
+    let record=Math.floor(g.score)>saved.best;
+    saved.best=Math.max(saved.best,Math.floor(g.score));
+    save();
+    $('best').textContent=saved.best;
+    if(clear){
+        tone(440,880,.55,.19);
+        tone(660,1320,.8,.12);
+    }
+    const rank=g.score>=25000?'S':g.score>=18000?'A':g.score>=10000?'B':g.score>=5000?'C':'D';
+    overlay(clear?'RACE COMPLETE!':'GAME OVER',`${clear?'서킷 완주 성공':'체력 소진 — 완주 실패'} · ${record?'NEW RECORD! · ':''}점수 ${Math.floor(g.score).toLocaleString()} · 등급 ${clear?rank:"DNF"} · 추월 ${g.passes}대 · 주행 ${g.t.toFixed(1)}초 · 거리 ${g.distance.toFixed(2)}/${RACE_KM}km · 남은 체력 ${g.hp}% · 최고 기록 ${saved.best} · 점수 내역: 추월 ${Math.floor(g.ledger.pass)} / 근접 ${Math.floor(g.ledger.near)} / 격파 ${Math.floor(g.ledger.smash)} / 거리 ${g.ledger.distance} / 고속 ${Math.floor(g.ledger.speed)} / 감점 ${Math.round(g.ledger.penalty)} / 완주 ${g.ledger.finish} / 체력 ${g.ledger.hp}`,'RACE AGAIN')
+}
+$('start').onclick=()=>mode==='paused'?pause():begin();
+$('pause').onclick=()=>{
+    document.activeElement.blur();
+    pause()
+};
+$('restart').onclick=begin;
+$('reduce').onchange=()=>{
+    saved.reduce=$('reduce').checked;
+    document.activeElement.blur();
+    g.particles=[];
+    g.flash=0;
+    save()
+};
+$('reset').onclick=()=>{
+    if(confirm('최고 기록을 초기화할까요?')){
+        saved.best=0;
+        saved.plays=0;
+        save();
+        $('best').textContent=0
+    }
+};
+addEventListener('keydown',e=>{
+    if(e.target.matches('button,input,select'))return;if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyP','KeyR'].includes(e.code))e.preventDefault();if(!e.repeat&&e.code==='KeyP')pause();if(!e.repeat&&e.code==='KeyR')begin();if(!e.repeat&&e.code==='Space'&&mode==='playing'&&g.capsules===3&&g.rush<=0){
+        g.capsules=0;g.rush=5;sound('rush');g.msg='RUSH MODE!';g.msgT=1.5;
+    }
+    if(mode==='playing'){
+        if(e.code==='ArrowDown'&&!keys.has(e.code))noise(.25,.10,1900,350);keys.add(e.code)
+    }
+});
+addEventListener('keyup',e=>keys.delete(e.code));
+addEventListener('blur',()=>{
+    keys.clear();if(mode==='playing'||mode==='countdown')pause()
+});
+document.addEventListener('visibilitychange',()=>{
+    if(document.hidden&&(mode==='playing'||mode==='countdown'))pause()
+});
+function burst(x,y,color){
+    if(saved.reduce)return;
+    for(let i=0;i<18;i++)g.particles.push({
+        x,y,vx:(Math.random()-.5)*250,vy:(Math.random()-.5)*250,life:.5,color
+    })
+}
+function update(dt){
+    g.t+=dt;
+    g.stage=Math.floor(g.t/30)%stages.length;
+    let boost=g.rush>0;
+    g.rush=Math.max(0,g.rush-dt);
+    g.nitro=boost?g.rush*20:g.capsules/3*100;
+    if(boost){
+        g.speed=Math.min(380,g.speed+400*dt)
+    }else{
+        const rate=keys.has('ArrowDown')?-180:keys.has('ArrowUp')?120:-45;
+        g.speed=clamp(g.speed+rate*dt,80,g.speed>280?380:280);
+        if(g.speed>280)g.speed=Math.max(280,g.speed-180*dt);
+        g.cruise=g.speed;
+    }
+    g.x=clamp(g.x+((keys.has('ArrowRight')?1:0)-(keys.has('ArrowLeft')?1:0))*(g.stage===2?290:390)*dt,roadL+24,roadR-24);
+    g.scroll+=g.speed*dt*3.6;
+    if(g.speed>=240)award("speed",30*dt);
+    g.inv=Math.max(0,g.inv-dt);
+    g.flash=Math.max(0,g.flash-dt);
+    g.msgT-=dt;
+    g.spawn-=dt;
+    if(g.spawn<=0){
+        g.spawn+=spawnInterval*Math.max(.38,1-.12*Math.floor(g.t/20));
+        let lane=Math.floor(Math.random()*4);
+        g.cars.push({
+            x:300+lane*100,y:-90,color:['#f97316','#e11d48','#a78bfa','#94a3b8'][Math.floor(Math.random()*4)],v:50+Math.random()*45,truck:Math.random()<.25,hit:false,near:false,passed:false
+        })
+    }
+    for(let a of g.cars){
+        a.y+=(g.speed*2.7-a.v*1.5)*dt;
+        let dx=Math.abs(a.x-g.x),dy=Math.abs(a.y-425);
+        if(dx<64&&dy<85&&dx>=40)a.near=true;
+        if(dx<39&&dy<(a.truck?80:66)&&!a.hit){
+            a.hit=true;
+            if(boost){
+                a.destroyed=true;
+                sound('smash');
+                g.combo++;
+                award("smash",500*Math.min(5,1+Math.floor(g.combo/3)));
+                g.msg="SMASH! +"+500*Math.min(5,1+Math.floor(g.combo/3));
+                g.msgT=1;
+                burst(a.x,a.y,"#22d3ee");
+            }else if(g.inv===0){
+                g.hp=Math.max(0,g.hp-25);
+                award("penalty",-200);
+                sound('hit');
+                g.speed=Math.max(80,g.speed-65);
+                g.combo=0;
+                g.inv=1.2;
+                g.flash=.22;
+                burst(g.x,425,'#fb7185');
+                g.msg='COLLISION';
+                g.msgT=1
+            }
+        }
+        if(a.y>465&&!a.passed){
+            a.passed=true;
+            if(!a.hit){
+                g.passes++;
+                g.combo++;
+                let mult=Math.min(5,1+Math.floor(g.combo/3));
+                award(a.near?"near":"pass",(a.near?220:100)*mult);
+                if(a.near){
+                    g.msg='NEAR MISS! +'+220*mult;
+                    g.msgT=1.1;
+                    burst(g.x,425,'#facc15')
+                }
+            }
+        }
+    }
+    g.cars=g.cars.filter(a=>a.y<650&&!a.destroyed);
+    g.itemTimer-=dt;
+    if(g.itemTimer<=0){
+        g.itemTimer=1.9+Math.random()*1.3;
+        let roll=Math.random(),type=roll<.42?'energy':roll<.67?'repair':'oil';
+        let lanes=[300,400,500,600].filter(x=>!g.cars.some(a=>a.x===x&&a.y<120));
+        if(lanes.length)g.items.push({
+            x:lanes[Math.floor(Math.random()*lanes.length)],y:-35,type
+        });
+    }
+    for(let a of g.items){
+        a.y+=g.speed*2.7*dt;
+        if(g.hp>0&&!a.used&&Math.abs(a.x-g.x)<32&&Math.abs(a.y-425)<45){
+            a.used=true;
+            if(a.type==='repair'){
+                g.hp=Math.min(100,g.hp+25);
+                g.msg='REPAIR +25 HP';
+                burst(g.x,425,'#4ade80')
+            }else if(a.type==='energy'){
+                g.capsules=Math.min(3,g.capsules+1);
+                g.msg=g.capsules===3?'RUSH READY — SPACE':'ENERGY '+g.capsules+'/3';
+                burst(g.x,425,'#22d3ee');
+            }else if(!boost){
+                g.hp=Math.max(0,g.hp-15);
+                award("penalty",-100);
+                g.combo=0;
+                g.speed=Math.max(80,g.speed-50);
+                g.msg='OIL SLICK -15 HP';
+                burst(g.x,425,'#f59e0b')
+            }
+            g.msgT=1.2;
+        }
+    }
+    g.items=g.items.filter(a=>!a.used&&a.y<600);
+    for(let p of g.particles){
+        p.x+=p.vx*dt;
+        p.y+=p.vy*dt;
+        p.life-=dt
+    }
+    g.particles=g.particles.filter(p=>p.life>0);
+    if(g.stage===1||g.stage===4){
+        g.workTimer-=dt;
+        if(g.workTimer<=0){
+            g.workTimer=6;
+            g.barriers.push({
+                x:300+100*Math.floor(Math.random()*4),y:-100,hit:false
+            });
+        }
+    }
+    for(const b of g.barriers){
+        b.y+=g.speed*2.7*dt;
+        if(!b.hit&&Math.abs(b.x-g.x)<52&&Math.abs(b.y-425)<48){
+            b.hit=true;
+            if(!g.inv&&!boost){
+                g.hp=Math.max(0,g.hp-30);
+                award("penalty",-300);
+                sound('hit');
+                g.speed=Math.max(80,g.speed-75);
+                g.combo=0;
+                g.inv=1.2;
+                g.msg='ROADWORK -30 HP';
+                g.msgT=1.2;
+                burst(g.x,425,'#f97316');
+            }
+        }
+    }
+    g.barriers=g.barriers.filter(b=>b.y<650);
+    g.distance=Math.min(RACE_KM,g.distance+g.speed*dt/3600);
+    const steps=Math.floor(g.distance*10+1e-9);
+    if(steps>g.distanceSteps){
+        award("distance",50*(steps-g.distanceSteps));
+        g.distanceSteps=steps;
+    }
+    g.finalNotice=Math.max(0,g.finalNotice-dt);
+    if(g.hp<=0){
+        finish(false);
+        return;
+    }
+    if(g.distance>=RACE_KM){
+        finish(true);
+        return;
+    }
+    if(!g.finalAlert&&g.distance>=RACE_KM-1){
+        g.finalAlert=true;
+        g.finalNotice=2;
+        tone(550,880,.35,.15);
+    }
+}
+function rect(x,y,w,h,col){
+    ctx.fillStyle=col;
+    ctx.fillRect(x,y,w,h)
+}
+function car(x,y,color,player,truck=false){
+    ctx.save();
+    ctx.translate(x,y);
+    if(truck)ctx.scale(1,1.4);
+    ctx.shadowBlur=player?18:5;
+    ctx.shadowColor=color;
+    rect(-21,-36,42,72,'#030712');
+    ctx.fillStyle=color;
+    ctx.beginPath();
+    ctx.roundRect(-18,-35,36,70,9);
+    ctx.fill();
+    ctx.shadowBlur=0;
+    let grad=ctx.createLinearGradient(-18,0,18,0);
+    grad.addColorStop(0,'#ffffff44');
+    grad.addColorStop(.5,'#ffffff00');
+    grad.addColorStop(1,'#00000055');
+    ctx.fillStyle=grad;
+    ctx.fillRect(-17,-30,34,60);
+    for(let xx of [-21,15])for(let yy of [-24,16])rect(xx,yy,6,15,'#080a10');
+    rect(-13,-20,26,17,'#102438');
+    rect(-10,-19,20,3,'#7dd3fc66');
+    if(truck)rect(-14,0,28,27,'#cbd5e1');
+    rect(-13,12,26,12,'#101827');
+    rect(-15,-33,9,4,'#e0f2fe');
+    rect(6,-33,9,4,'#e0f2fe');
+    rect(-15,29,9,4,'#fb7185');
+    rect(6,29,9,4,'#fb7185');
+    if(player){
+        rect(-2,-30,4,58,'#baf6ff');
+        if(g.rush>0&&mode==='playing'&&!saved.reduce){
+            ctx.fillStyle='#22d3ee';
+            ctx.beginPath();
+            ctx.moveTo(-10,35);
+            ctx.lineTo(0,75+Math.sin(g.scroll)*10);
+            ctx.lineTo(10,35);
+            ctx.fill()
+        }
+    }
+    ctx.restore()
+}
+function drawTrackside(){
+    for(const side of [-1,1]){
+        const edge=side<0?roadL:roadR;
+        ctx.save();
+        ctx.translate(edge,0);
+        ctx.scale(side,1);
+        rect(0,0,250,H,'#101a24');
+        rect(0,0,18,H,'#48515b');
+        rect(18,0,34,H,'#263c35');
+        rect(52,0,8,H,'#a0aab4');
+        rect(60,0,190,H,'#18232f');
+        for(let i=-1;i<14;i++){
+            let y=i*48+g.scroll%48;
+            rect(0,y,13,24,'#e7e9ec');
+            rect(0,y+24,13,24,'#b92d38');
+            rect(48,y,12,4,'#d2dae0');
+            rect(65,y,3,48,'#63717e');
+            rect(65,y,26,2,'#63717e');
+            rect(88,y,3,48,'#63717e');
+            rect(65,y+23,26,2,'#63717e');
+        }
+        for(let i=-1;i<8;i++){
+            let y=i*90+g.scroll%90;
+            for(let j=0;j<3;j++){
+                ctx.fillStyle='#080c12';
+                ctx.beginPath();
+                ctx.arc(39,y+j*20,10,0,Math.PI*2);
+                ctx.fill();
+                ctx.strokeStyle='#414b55';
+                ctx.lineWidth=2;
+                ctx.stroke();
+                ctx.fillStyle='#222b35';
+                ctx.beginPath();
+                ctx.arc(39,y+j*20,4,0,Math.PI*2);
+                ctx.fill();
+            }
+        }
+        for(let i=-1;i<4;i++){
+            let y=i*210+g.scroll%210;
+            rect(108,y,116,130,'#0c131c');
+            rect(114,y+6,104,118,'#344554');
+            rect(120,y+12,92,20,'#647789');
+            for(let j=0;j<3;j++){
+                rect(120,y+42+j*25,92,19,'#101c29');
+                rect(124,y+45+j*25,84,3,'#87a9bc');
+            }
+            rect(104,y+138,6,38,'#9aa8b3');
+            rect(94,y+138,26,8,'#e5f5ff');
+            if(!saved.reduce){
+                let glow=ctx.createRadialGradient(107,y+142,0,107,y+142,65);
+                glow.addColorStop(0,'#b8e5ff33');
+                glow.addColorStop(1,'#b8e5ff00');
+                ctx.fillStyle=glow;
+                ctx.fillRect(42,y+77,130,130);
+            }
+        }
+        ctx.restore();
+    }
+}
+function draw(){
+    rect(0,0,W,H,'#080f20');
+    drawTrackside();
+    let rg=ctx.createLinearGradient(roadL,0,roadR,0);
+    rg.addColorStop(0,'#171e2a');
+    rg.addColorStop(.5,'#343b48');
+    rg.addColorStop(1,'#171e2a');
+    ctx.fillStyle=rg;
+    ctx.fillRect(roadL,0,400,H);
+    for(let i=0;i<65;i++){
+        let x=roadL+10+(i*137)%380,y=(i*79+g.scroll)%H;
+        rect(x,y,2,9,'#ffffff09')
+    }
+    for(let i=0;i<9;i++){
+        let y=(i*80+g.scroll)%720-80;
+        for(let x of [roadL-12,roadR+12]){
+            let glow=ctx.createRadialGradient(x,y,1,x,y,75);
+            glow.addColorStop(0,'#a5f3fc33');
+            glow.addColorStop(1,'#a5f3fc00');
+            ctx.fillStyle=glow;
+            ctx.fillRect(x-75,y-75,150,150);
+            rect(x-3,y,6,12,'#bae6fd')
+        }
+    }
+    rect(roadL,0,3,H,'#e5e7eb');
+    rect(roadR-3,0,3,H,'#e5e7eb');
+    for(let i=1;i<4;i++)for(let j=-1;j<12;j++)rect(roadL+i*100-1,j*64+g.scroll%64,2,30,'#8290a3');
+    const remainingKm=RACE_KM-g.distance;
+    if(remainingKm<.12||mode==='clear'){
+        const y=mode==='clear'?425:425-remainingKm*3500;
+        for(let r=0;r<2;r++)for(let j=0;j<20;j++)rect(roadL+j*20,y+r*12,20,12,(j+r)%2?'#101827':'#f8fafc');
+    }
+    for(const b of g.barriers){
+        rect(b.x-45,b.y-14,90,28,'#f97316');
+        for(let i=0;i<5;i++)rect(b.x-43+i*18,b.y-10,9,20,'#fff7ed');
+        rect(b.x-38,b.y+14,7,14,'#94a3b8');
+        rect(b.x+31,b.y+14,7,14,'#94a3b8');
+    }
+    for(let a of g.cars)car(a.x,a.y,a.color,false,a.truck);
+    for(let a of g.items){
+        ctx.save();
+        ctx.translate(a.x,a.y);
+        ctx.shadowBlur=saved.reduce?0:16;
+        ctx.shadowColor=a.type==='repair'?'#4ade80':a.type==='energy'?'#22d3ee':'#f59e0b';
+        ctx.fillStyle=a.type==='repair'?'#14532d':a.type==='energy'?'#164e63':'#78350f';
+        ctx.strokeStyle=a.type==='repair'?'#4ade80':a.type==='energy'?'#22d3ee':'#fbbf24';
+        ctx.lineWidth=2;
+        ctx.beginPath();
+        ctx.roundRect(-18,-18,36,36,8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle='#fff';
+        ctx.font='bold 25px system-ui';
+        ctx.textAlign='center';
+        ctx.fillText(a.type==='repair'?'+':a.type==='energy'?'⚡':'!',0,9);
+        ctx.restore()
+    }
+    if(g.speed>175&&!saved.reduce){
+        for(let i=0;i<32;i++){
+            let x=roadL+((i*83)%400),y=(i*97+g.scroll*2)%H;
+            rect(x,y,1,25+g.speed*.19, g.rush>0?'#67e8f988':'#bae6fd44')
+        }
+    }
+    if(g.speed>200&&!saved.reduce){
+        for(let i=0;i<20;i++){
+            let x=i%2?roadR+12+(i*29)%190:roadL-12-(i*29)%190;
+            let y=(i*113+g.scroll*1.8)%H;
+            rect(x,y,2,40+g.speed*.25,g.rush>0?'#22d3ee66':'#94a3b844')
+        }
+    }
+    if(!g.inv||Math.floor(g.inv*12)%2===0||saved.reduce)car(g.x,425,paint,true);
+    for(let p of g.particles){
+        ctx.globalAlpha=p.life*2;
+        rect(p.x,p.y,4,4,p.color)
+    }
+    ctx.globalAlpha=1;
+    if(g.flash&&!saved.reduce)rect(0,0,W,H,'#ef444433');
+    if(g.msgT>0){
+        ctx.font='bold 23px system-ui';
+        ctx.textAlign='center';
+        ctx.fillStyle='#fde047';
+        ctx.fillText(g.msg,450,100)
+    }
+    if(g.stage===2){
+        rect(roadL,0,400,H,'#60a5fa16');
+        if(!saved.reduce){
+            ctx.strokeStyle='#bae6fd55';
+            ctx.beginPath();
+            for(let i=0;i<90;i++){
+                let x=(i*137+g.scroll*.15)%W,y=(i*83+g.scroll*2)%H;
+                ctx.moveTo(x,y);
+                ctx.lineTo(x-8,y+22);
+            }
+            ctx.stroke();
+        }
+    }
+    if(g.stage===3||g.stage===4){
+        let fog=ctx.createLinearGradient(0,0,0,H);
+        fog.addColorStop(0,'#94a3b8bb');
+        fog.addColorStop(.55,'#94a3b844');
+        fog.addColorStop(.8,'#94a3b800');
+        ctx.fillStyle=fog;
+        ctx.fillRect(roadL,0,400,H);
+    }
+    if(g.stage===3){
+        rect(0,0,roadL,H,'#111827cc');
+        rect(roadR,0,W-roadR,H,'#111827cc');
+    }
+    if(g.finalNotice>0&&mode==='playing'){
+        ctx.fillStyle='#e0f2fe';
+        ctx.font='bold 34px system-ui';
+        ctx.textAlign='center';
+        ctx.fillText('FINAL 1 KM!',450,170);
+    }
+    $('raceProgress').textContent=mode==='clear'?'FINISH · 100%':`PROGRESS ${Math.floor(g.distance/RACE_KM*100)}%`;
+    $('distanceGauge').value=g.distance;
+    $('distance').textContent=`${ (Math.ceil(Math.max(0,RACE_KM-g.distance)*100)/100).toFixed(2)} km`;
+    $('distance').style.color=RACE_KM-g.distance<=1?'#fb923c':'#facc15';
+    $('stageName').textContent=stages[g.stage];
+    $('speed').textContent=Math.round(g.speed);
+    $('speedGauge').max=g.rush>0?380:280;
+    $('speedGauge').value=Math.min(g.speed,$('speedGauge').max);
+    $('speedGauge').style.accentColor=g.rush>0?'#facc15':g.speed>=280?'#fb923c':'#22d3ee';
+    $('rushInfo').textContent=g.rush>0?'RUSH '+g.rush.toFixed(1)+'s':g.capsules===3?'READY — SPACE':'CAPSULE '+g.capsules+'/3';
+    if(mode==='playing'&&g.hp<=25){
+        ctx.strokeStyle='#ef4444';
+        ctx.lineWidth=5;
+        ctx.strokeRect(3,3,W-6,H-6);
+        ctx.fillStyle='#fca5a5';
+        ctx.font='bold 18px system-ui';
+        ctx.textAlign='center';
+        ctx.fillText('CRITICAL INTEGRITY',W/2,30);
+    }
+    $('score').textContent=Math.floor(g.score).toLocaleString();
+    $('time').textContent=g.t.toFixed(1);
+    $('hp').textContent=g.hp+'%';
+    $('health').value=g.hp;
+    $('health').style.accentColor=g.hp<=25?'#fb7185':'#4ade80';
+    $('cruise').textContent=mode==='countdown'?'WAIT FOR GREEN':g.rush>0?'RUSH MODE':keys.has('ArrowDown')?'BRAKE':keys.has('ArrowUp')?'ACCELERATE':'COAST';
+    $('nitro').value=g.nitro;
+    $('combo').textContent='COMBO ×'+Math.min(5,1+Math.floor(g.combo/3));
+    $('state').textContent=mode.toUpperCase()
+}
+function drawStartLights(){
+    if(mode!=='countdown'&&!(mode==='playing'&&goTime>0))return;
+    const phase=mode==='playing'?2:countdown>1.5?0:1;
+    const colors=['#ef4444','#fbbf24','#22c55e'];
+    ctx.save();
+    rect(roadL-25,42,12,112,'#64748b');
+    rect(roadR+13,42,12,112,'#64748b');
+    rect(roadL-25,42,roadR-roadL+50,12,'#64748b');
+    ctx.fillStyle='#080d16';
+    ctx.strokeStyle='#64748b';
+    ctx.lineWidth=3;
+    ctx.beginPath();
+    ctx.roundRect(342,54,216,74,12);
+    ctx.fill();
+    ctx.stroke();
+    for(let i=0;i<3;i++){
+        ctx.beginPath();
+        ctx.arc(390+i*60,91,22,0,Math.PI*2);
+        ctx.fillStyle=i===phase?colors[i]:'#202b36';
+        ctx.shadowColor=colors[i];
+        ctx.shadowBlur=i===phase&&!saved.reduce?22:0;
+        ctx.fill();
+    }
+    ctx.shadowBlur=0;
+    ctx.textAlign='center';
+    ctx.font='bold 54px system-ui';
+    ctx.fillStyle=colors[phase];
+    ctx.fillText(phase===2?'GO!':String(Math.ceil(countdown)),450,210);
+    ctx.font='bold 19px system-ui';
+    ctx.fillStyle='#e2e8f0';
+    ctx.fillText(phase===2?'RACE START':phase===0?'READY — 출발 준비':'SET — 출발 대기',450,245);
+    ctx.restore();
+}
+function frame(now){
+    let dt=Math.min(.05,(now-last)/1000||0);
+    last=now;
+    if(mode==='countdown'){
+        const phase=countdown>1.5?0:1;
+        if(phase!==signalPhase){
+            signalPhase=phase;
+            startSignal(phase);
+        }
+        countdown=Math.max(0,countdown-dt);
+        if(countdown===0){
+            mode='playing';
+            g.speed=180;
+            keys.clear();
+            goTime=1.1;
+            startSignal(2);
+            sound('start');
+        }
+    }else if(mode==='playing'){
+        goTime=Math.max(0,goTime-dt);
+        let remaining=dt;
+        while(remaining>0&&mode==='playing'){
+            let step=Math.min(remaining,1/120);
+            update(step);
+            remaining-=step;
+        }
+    }
+    audioFrame();
+    draw();
+    drawStartLights();
+    requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
