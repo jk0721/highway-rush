@@ -3,8 +3,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Highway Rush — Midnight Racing</title>
     <link rel="icon" href="data:,">
+    <title>Highway Rush — Midnight Racing</title>
     <style>
         * {
             box-sizing:border-box;
@@ -185,14 +185,53 @@
             line-height:1.6;
         }
 
+
+        main {max-width:1120px;padding:10px 16px;}
+        header {gap:8px;} h1 {font-size:25px;}
+        .topStatus {display:flex;align-items:center;gap:8px;font-size:13px;}
+        .hud {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:8px 0 4px;align-items:stretch;}
+        .hud .stat {min-width:0;padding:6px 10px;font-size:12px;}
+        .stat b {font-size:clamp(17px,2vw,24px);line-height:1.15;white-space:nowrap;font-variant-numeric:tabular-nums;}
+        .stat small {display:block;font-size:11px;line-height:1.2;}
+        .stat progress {display:block;height:9px;margin:5px 0;}
+        .raceMeta {display:flex;justify-content:space-between;font-size:12px;color:#a5b4c8;margin:0 3px 5px;}
+        canvas {max-height:calc(100vh - 235px);min-height:0;}
+        footer {margin-top:7px;gap:8px;} button {padding:7px 12px;}
+        .settings summary {cursor:pointer;color:#67e8f9;} .settingsBody {display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:8px 0;}
+        .rules {margin:5px 0;} .rules p {margin:5px 0;}
+        #overlay {overflow:auto;place-content:safe center;}
+        #overlay h2 {font-size:clamp(22px,4vh,42px);} #overlay p {margin:6px auto;font-size:13px;line-height:1.5;}
+        main:fullscreen {max-width:none;width:100%;height:100%;background:#080c19;overflow:auto;padding:10px max(16px,calc((100vw - 1450px)/2));}
+        main:fullscreen canvas {max-height:calc(100vh - 205px);}
+        @media(max-width:650px){.hud{grid-template-columns:repeat(3,minmax(0,1fr));}canvas{max-height:none;} .topStatus{flex-wrap:wrap;}}
+
+        /* Keep the canvas at its native 5:3 ratio; use available height first. */
+        main, main:fullscreen {
+            width:100%; max-width:1600px; margin:auto; padding:6px 12px;
+        }
+        main:fullscreen {max-width:none; height:100%; overflow:auto;}
+        header {gap:4px;}
+        h1 {font-size:22px; line-height:1.1;}
+        header small {font-size:10px;}
+        .hud {margin:4px 0 2px;gap:5px;}
+        .hud .stat {padding:4px 8px;}
+        .stat b {font-size:clamp(17px,1.6vw,24px);}
+        .stat progress {height:7px;margin:2px 0;}
+        .raceMeta {margin-bottom:3px;}
+        .stage {width:min(100%, max(480px, calc((100vh - 174px) * 5 / 3)));margin-inline:auto;}
+        canvas, main:fullscreen canvas {width:100%;height:auto;max-height:none;aspect-ratio:5/3;}
+        footer {margin-top:4px;}
+        button {padding:5px 10px;}
+        .rules {margin:2px 0;}
+        @media(max-width:650px){.stage{width:100%;} .hud{grid-template-columns:repeat(3,minmax(0,1fr));}}
     </style>
 </head>
 <body>
-<main>
+<main id="gameShell">
 <header>
 <div><h1>HIGHWAY RUSH</h1><small>M I D N I G H T &nbsp; R A C I N G · V1.7 · CIRCUIT RACE · 9 KM</small>
 </div>
-<div>BEST <b id="best">0</b> · <span id="state">READY</span>
+<div class="topStatus">BEST <b id="best">0</b> · <span id="state">READY</span> <button id="fullscreen" type="button">전체 화면</button>
 </div>
 </header>
 <div class="hud">
@@ -200,31 +239,28 @@
 </div>
 <div class="stat">SCORE <b id="score">0</b>
 </div>
-<div class="stat"><span id="stageName">Midnight City</span> <b id="time">0.0</b> sec
-</div>
+
 <div class="stat">INTEGRITY <b id="hp">100%</b><progress id="health" max="100" value="100"></progress>
 </div>
 <div class="stat">RUSH <progress id="nitro" max="100" value="0"></progress><small id="rushInfo">CAPSULE 0/3</small><small id="combo">COMBO ×1</small>
 </div>
+<div class="stat distanceStat">남은 거리 <b id="distance">9.00 km</b><progress id="distanceGauge" max="9" value="0" aria-label="전체 완주 진행도"></progress><small id="raceProgress">PROGRESS 0%</small></div>
 </div>
-<div class="distanceHUD">
-<div><small>남은 거리 / REMAINING</small><br><b id="distance">9.00 km</b>
-</div><progress id="distanceGauge" max="9" value="0" aria-label="전체 완주 진행도" style="flex:1"></progress><strong id="raceProgress">PROGRESS 0%</strong>
-</div>
+<div class="raceMeta"><span id="stageName">Midnight City</span><span>주행 시간 <b id="time">0.0</b>초</span></div>
 <div class="stage"><canvas id="c" width="900" height="540"></canvas>
 <div id="overlay"><h2 id="headline">MIDNIGHT RUN</h2>
 <p id="message">시간제한 없이 9km를 완주하세요. 체력이 0이 되면 실패합니다. 최고 점수에 도전하세요. 차량을 추월하고 아슬아슬한 회피로 보너스를 얻으세요.<br>← → 이동 · ↑ 누르고 있으면 가속 · 키를 떼면 자연 감속 · ↓ 브레이크 · Space RUSH (파란 캡슐 3개 필요) · 초록 + 수리 / 주황 ! 오일 · 저체력 경고 및 고속 보너스
-</p><label id="garage">차량 선택 <select id="vehicle"><option value="#06b6d4">Azure GT · 블루</option><option value="#f43f5e">Crimson RS · 레드</option><option value="#a78bfa">Violet X · 퍼플</option><option value="#fbbf24">Gold R · 골드</option></select></label><button id="start">START RACE</button>
+</p><label id="garage">차량 선택 <select id="vehicle"><option value="sedan">N Sport · 스포츠 세단</option><option value="coupe">M Coupe · 스포츠 쿠페</option><option value="track">GT Track · 서킷 머신</option><option value="super">Veloce · 슈퍼카</option></select></label><button id="start">START RACE</button>
 </div>
 </div>
 <footer>
 <div><button id="pause">일시정지 / 재개 (P)</button> <button id="restart">재시작 (R)</button>
 </div>
-<div><label><input type="checkbox" id="mute"> 소리 끄기</label> <label><input type="checkbox" id="reduce"> 효과 줄이기</label> <button id="reset">기록 초기화</button>
-</div>
+<details class="settings"><summary>설정</summary><div class="settingsBody"><label><input type="checkbox" id="mute"> 음소거</label> <label><input type="checkbox" id="reduce"> 화면 효과 줄이기</label> <button id="reset">기록 초기화</button>
+</div></details>
 </footer>
-<p><small>공사 차단막 -30 HP · 충돌 -25 HP · 수리 +25 HP · 오일 -15 HP · 가속 키를 떼면 자연 감속 · 연속 추월 콤보 · 가까운 거리에서 추월 시 Near Miss · 창 이탈 시 자동 일시정지</small>
-</p>
+<details class="rules"><summary>조작법 및 게임 규칙</summary><p><small>← → 이동 · ↑ 가속 · ↓ 브레이크 · Space 부스터 (캡슐 3개) · P 일시정지 · R 재시작 · 9km 완주 / 체력 0 실패<br>공사 차단막 -30 HP · 충돌 -25 HP · 수리 +25 HP · 오일 -15 HP · 가속 키를 떼면 자연 감속 · 연속 추월 콤보 · 가까운 거리에서 추월 시 Near Miss · 창 이탈 시 자동 일시정지</small>
+</p></details>
 <details class="rules"><summary>점수 산정 기준 보기</summary>
 <p>일반 추월 +100 · Near Miss +220 (일반 추월 대신) · RUSH 격파 +500. 연속 성공 3회마다 배율 +1, 최대 ×5 (추월 및 격파만 적용). 피해를 받으면 콤보 초기화. 100m 주행마다 +50 · 240km/h 이상 초당 +30 · 차량 충돌 -200 · 공사 장애물 -300 · 오일 -100 (실제 피해 시). 점수 최저 0. 완주 +3,000 및 남은 HP 1%당 +20. S ≥25,000 / A ≥18,000 / B ≥10,000 / C ≥5,000 / D 그 미만. 실패는 등급 없이 DNF. 이전 버전과 점수 기준이 달라 최고 기록은 별도 저장됩니다.
 </p>
@@ -256,7 +292,9 @@ let mode='ready',keys=new Set(),g,last=0,countdown=0,signalPhase=-1,goTime=0,pau
 const RACE_KM=9;
 const spawnInterval=.86;
 const stages=['Midnight City','Construction Zone','Rainy Highway','Foggy Tunnel','Final Rush'];
-let paint='#06b6d4';
+const vehicleColors={sedan:'#75b9e7',coupe:'#f5c842',track:'#e8edf3',super:'#8bd83f'};
+let model='sedan',paint=vehicleColors[model];
+$('vehicle').addEventListener('change',()=>{model=$('vehicle').value;paint=vehicleColors[model];});
 let audio=null, master=null, engine=null, harmonic=null, engineGain=null, filter=null, noiseBuffer=null;
 function audioInit(){
     try{
@@ -378,7 +416,8 @@ function overlay(title,msg,button){
     $('overlay').hidden=false
 }
 function begin(){
-    paint=$('vehicle').value;
+    model=$('vehicle').value;
+    paint=vehicleColors[model];
     g=fresh();
     $('garage').hidden=true;
     keys.clear();
@@ -434,6 +473,22 @@ function finish(clear=false){
     const rank=g.score>=25000?'S':g.score>=18000?'A':g.score>=10000?'B':g.score>=5000?'C':'D';
     overlay(clear?'RACE COMPLETE!':'GAME OVER',`${clear?'서킷 완주 성공':'체력 소진 — 완주 실패'} · ${record?'NEW RECORD! · ':''}점수 ${Math.floor(g.score).toLocaleString()} · 등급 ${clear?rank:"DNF"} · 추월 ${g.passes}대 · 주행 ${g.t.toFixed(1)}초 · 거리 ${g.distance.toFixed(2)}/${RACE_KM}km · 남은 체력 ${g.hp}% · 최고 기록 ${saved.best} · 점수 내역: 추월 ${Math.floor(g.ledger.pass)} / 근접 ${Math.floor(g.ledger.near)} / 격파 ${Math.floor(g.ledger.smash)} / 거리 ${g.ledger.distance} / 고속 ${Math.floor(g.ledger.speed)} / 감점 ${Math.round(g.ledger.penalty)} / 완주 ${g.ledger.finish} / 체력 ${g.ledger.hp}`,'RACE AGAIN')
 }
+
+document.querySelectorAll('summary').forEach(el=>el.addEventListener('click',()=>el.blur()));
+const fullscreenButton=$('fullscreen');
+if(!document.fullscreenEnabled||!$('gameShell').requestFullscreen){fullscreenButton.disabled=true;fullscreenButton.title='이 브라우저는 전체 화면을 지원하지 않습니다.';}
+fullscreenButton.onclick=async()=>{
+    keys.clear();
+    fullscreenButton.blur();
+    try{if(document.fullscreenElement)await document.exitFullscreen();else await $('gameShell').requestFullscreen();}
+    catch(e){alert('전체 화면으로 전환할 수 없습니다. 브라우저 설정을 확인하세요.');}
+};
+document.addEventListener('fullscreenchange',()=>{
+    keys.clear();
+    fullscreenButton.textContent=document.fullscreenElement?'전체 화면 해제':'전체 화면';
+    if(mode==='playing'||mode==='countdown')pause();
+});
+
 $('start').onclick=()=>mode==='paused'?pause():begin();
 $('pause').onclick=()=>{
     document.activeElement.blur();
@@ -456,7 +511,7 @@ $('reset').onclick=()=>{
     }
 };
 addEventListener('keydown',e=>{
-    if(e.target.matches('button,input,select'))return;if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyP','KeyR'].includes(e.code))e.preventDefault();if(!e.repeat&&e.code==='KeyP')pause();if(!e.repeat&&e.code==='KeyR')begin();if(!e.repeat&&e.code==='Space'&&mode==='playing'&&g.capsules===3&&g.rush<=0){
+    if(e.target.matches('button,input,select,summary'))return;if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyP','KeyR'].includes(e.code))e.preventDefault();if(!e.repeat&&e.code==='KeyP')pause();if(!e.repeat&&e.code==='KeyR')begin();if(!e.repeat&&e.code==='Space'&&mode==='playing'&&g.capsules===3&&g.rush<=0){
         g.capsules=0;g.rush=5;sound('rush');g.msg='RUSH MODE!';g.msgT=1.5;
     }
     if(mode==='playing'){
@@ -501,7 +556,7 @@ function update(dt){
         g.spawn+=spawnInterval*Math.max(.38,1-.12*Math.floor(g.t/20));
         let lane=Math.floor(Math.random()*4);
         g.cars.push({
-            x:300+lane*100,y:-90,color:['#f97316','#e11d48','#a78bfa','#94a3b8'][Math.floor(Math.random()*4)],v:50+Math.random()*45,truck:Math.random()<.25,hit:false,near:false,passed:false
+            x:300+lane*100+(Math.random()*40-20),y:-90,color:['#f97316','#e11d48','#a78bfa','#94a3b8'][Math.floor(Math.random()*4)],v:50+Math.random()*45,truck:Math.random()<.25,hit:false,near:false,passed:false
         })
     }
     for(let a of g.cars){
@@ -551,7 +606,7 @@ function update(dt){
     if(g.itemTimer<=0){
         g.itemTimer=1.9+Math.random()*1.3;
         let roll=Math.random(),type=roll<.42?'energy':roll<.67?'repair':'oil';
-        let lanes=[300,400,500,600].filter(x=>!g.cars.some(a=>a.x===x&&a.y<120));
+        let lanes=[300,400,500,600].filter(x=>!g.cars.some(a=>Math.abs(a.x-x)<=20&&a.y<120));
         if(lanes.length)g.items.push({
             x:lanes[Math.floor(Math.random()*lanes.length)],y:-35,type
         });
@@ -638,12 +693,37 @@ function rect(x,y,w,h,col){
     ctx.fillStyle=col;
     ctx.fillRect(x,y,w,h)
 }
+function playerBody(color){
+    const poly=(points,fill)=>{ctx.fillStyle=fill;ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();};
+    rect(-21,-36,42,72,'#030712');
+    for(const x of [-21,15])for(const y of [-24,16])rect(x,y,6,15,'#080a10');
+    if(model==='super'){
+        poly([[-12,-35],[12,-35],[18,-18],[18,29],[12,35],[-12,35],[-18,29],[-18,-18]],color);
+        poly([[-12,-18],[12,-18],[8,1],[-8,1]],'#142638');
+        poly([[-15,5],[-9,9],[-9,25],[-15,20]],'#15202a');
+        poly([[15,5],[9,9],[9,25],[15,20]],'#15202a');
+        poly([[-15,-29],[-6,-32],[-10,-24]],'#effcff');poly([[15,-29],[6,-32],[10,-24]],'#effcff');
+        rect(-11,28,22,3,'#fb7185');
+    }else{
+        ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(-18,-35,36,70,model==='track'?12:5);ctx.fill();
+        rect(-13,-19,26,16,'#142638');rect(-11,-18,22,3,'#b9eaff88');
+        rect(-12,model==='sedan'?12:8,24,model==='sedan'?12:17,'#15202a');
+        if(model==='sedan'){
+            rect(-15,-32,30,3,'#e0f2fe');rect(-15,30,30,3,'#ef4444');rect(-16,34,32,2,'#ef4444');
+        }else if(model==='coupe'){
+            rect(-15,-32,9,5,'#e0f2fe');rect(6,-32,9,5,'#e0f2fe');rect(-5,-34,4,11,'#171c25');rect(1,-34,4,11,'#171c25');rect(-15,29,9,4,'#fb7185');rect(6,29,9,4,'#fb7185');
+        }else{
+            rect(-15,-30,8,8,'#e0f2fe');rect(7,-30,8,8,'#e0f2fe');rect(-3,-34,6,60,'#e5484d');rect(-16,29,32,3,'#fb7185');rect(-19,31,38,5,'#18202b');
+        }
+    }
+}
 function car(x,y,color,player,truck=false){
     ctx.save();
     ctx.translate(x,y);
     if(truck)ctx.scale(1,1.4);
     ctx.shadowBlur=player?18:5;
     ctx.shadowColor=color;
+    if(player){playerBody(color);ctx.shadowBlur=0;}else{
     rect(-21,-36,42,72,'#030712');
     ctx.fillStyle=color;
     ctx.beginPath();
@@ -665,8 +745,8 @@ function car(x,y,color,player,truck=false){
     rect(6,-33,9,4,'#e0f2fe');
     rect(-15,29,9,4,'#fb7185');
     rect(6,29,9,4,'#fb7185');
+    }
     if(player){
-        rect(-2,-30,4,58,'#baf6ff');
         if(g.rush>0&&mode==='playing'&&!saved.reduce){
             ctx.fillStyle='#22d3ee';
             ctx.beginPath();
